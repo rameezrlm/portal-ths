@@ -100,6 +100,8 @@ export const TeacherGradebook: React.FC<TeacherGradebookProps> = ({
   const [addTarget, setAddTarget] = useState<GradeSection | null>(null);
   const [assessmentName, setAssessmentName] = useState('');
   const [assessmentTotal, setAssessmentTotal] = useState('');
+  const [assessmentWeek, setAssessmentWeek] = useState('');
+  const [extraWeeksBySection, setExtraWeeksBySection] = useState<Record<string, number>>({});
   const [assessmentError, setAssessmentError] = useState<string | null>(null);
   const [isAddingAssessment, setIsAddingAssessment] = useState(false);
 
@@ -111,6 +113,7 @@ export const TeacherGradebook: React.FC<TeacherGradebookProps> = ({
 
   const [sectionToDelete, setSectionToDelete] = useState<GradeSection | null>(null);
   const [assessmentToDelete, setAssessmentToDelete] = useState<GradeAssessment | null>(null);
+  const [expandedMobileStudents, setExpandedMobileStudents] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -223,6 +226,29 @@ export const TeacherGradebook: React.FC<TeacherGradebookProps> = ({
   );
 
   const classAverageColors = getGradeColorScheme(classStats.classAveragePercent);
+
+  const rankByStudentId = useMemo(() => {
+    const rankedStudents = students
+      .map((student) => {
+        const stats = classStats.byStudentId[student.id];
+        return {
+          studentId: student.id,
+          percent: stats && stats.total > 0 ? stats.percent : null,
+        };
+      })
+      .filter((student): student is { studentId: string; percent: number } => student.percent !== null)
+      .sort((a, b) => b.percent - a.percent);
+
+    const ranks: Record<string, number> = {};
+    rankedStudents.forEach((student, index) => {
+      if (index === 0 || student.percent !== rankedStudents[index - 1].percent) {
+        ranks[student.studentId] = index + 1;
+      } else {
+        ranks[student.studentId] = ranks[rankedStudents[index - 1].studentId];
+      }
+    });
+    return ranks;
+  }, [students, classStats]);
 
   const displayStudents = useMemo(() => {
     const query = searchTerm.trim().toLowerCase();
@@ -357,11 +383,13 @@ export const TeacherGradebook: React.FC<TeacherGradebookProps> = ({
     }
   };
 
-  const openAddAssessment = (section: GradeSection) => {
+  const openAddAssessment = (section: GradeSection, selectedWeek?: number) => {
     const existing = assessmentsBySection[section.id] || [];
     setAddTarget(section);
     setAssessmentName(nextAssessmentName(section.name, existing));
     setAssessmentTotal('');
+    const existingWeeks = existing.map((item) => item.week || 0);
+    setAssessmentWeek(String(selectedWeek || Math.max(1, ...existingWeeks)));
     setAssessmentError(null);
   };
 
@@ -378,7 +406,7 @@ export const TeacherGradebook: React.FC<TeacherGradebookProps> = ({
 
     try {
       setIsAddingAssessment(true);
-      const created = await addGradeAssessment(addTarget, total, assessmentName);
+      const created = await addGradeAssessment(addTarget, total, assessmentName, Number(assessmentWeek));
       setAssessments((prev) => [...prev, created]);
       setAddTarget(null);
       showToast('success', `${created.name} added (${created.totalMarks} marks).`);
@@ -787,6 +815,8 @@ export const TeacherGradebook: React.FC<TeacherGradebookProps> = ({
             <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden divide-y divide-slate-100">
               {sections.map((section) => {
                 const sectionAssessments = assessmentsBySection[section.id] || [];
+                const maxAssessmentWeek = Math.max(0, ...sectionAssessments.map((item) => item.week || 0));
+                const weekCount = Math.max(1, maxAssessmentWeek + (extraWeeksBySection[section.id] || 0));
                 return (
                   <div key={section.id} id={`grade-section-${section.id}`} className="p-4 sm:p-5">
                     <div className="flex items-start justify-between gap-3">
@@ -802,13 +832,13 @@ export const TeacherGradebook: React.FC<TeacherGradebookProps> = ({
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button
-                          id={`btn-add-assessment-${section.id}`}
+                          id={`btn-add-week-${section.id}`}
                           type="button"
-                          onClick={() => openAddAssessment(section)}
+                          onClick={() => setExtraWeeksBySection((prev) => ({ ...prev, [section.id]: (prev[section.id] || 0) + 1 }))}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors cursor-pointer"
                         >
                           <Plus className="w-3.5 h-3.5" />
-                          <span>Add {section.name}</span>
+                          <span>Add Week</span>
                         </button>
                         <button
                           type="button"
@@ -821,13 +851,18 @@ export const TeacherGradebook: React.FC<TeacherGradebookProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 mt-3">
-                      {sectionAssessments.length === 0 ? (
-                        <p className="text-xs text-slate-400">
-                          No assessments yet. Click + Add {section.name} and set marks for {section.name} 1.
-                        </p>
-                      ) : (
-                        sectionAssessments.map((assessment) => (
+                    <div className="mt-3 space-y-2">
+                      {Array.from({ length: weekCount }, (_, index) => index + 1).map((week) => {
+                        const weekAssessments = sectionAssessments.filter((assessment) => assessment.week === week || (!assessment.week && week === 1));
+                        return <div key={week} className="rounded-lg border border-slate-100 bg-slate-50/60 p-3">
+                          <div className="mb-2 flex items-center justify-between gap-2">
+                            <h4 className="text-xs font-bold text-slate-700">Week {week}</h4>
+                            <button type="button" onClick={() => openAddAssessment(section, week)} className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-white px-2 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50">
+                              <Plus className="h-3 w-3" /> Add assessment
+                            </button>
+                          </div>
+                          {weekAssessments.length === 0 ? <p className="text-[11px] text-slate-400">No assessments in this week yet.</p> : <div className="flex flex-wrap items-center gap-2">
+                        {weekAssessments.map((assessment) => (
                           <span
                             key={assessment.id}
                             className="inline-flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-md bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700"
@@ -853,8 +888,10 @@ export const TeacherGradebook: React.FC<TeacherGradebookProps> = ({
                               <X className="w-3 h-3" />
                             </button>
                           </span>
-                        ))
-                      )}
+                        ))}
+                          </div>}
+                        </div>;
+                      })}
                     </div>
                   </div>
                 );
@@ -1022,7 +1059,7 @@ export const TeacherGradebook: React.FC<TeacherGradebookProps> = ({
                 No students match your search or filters.
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="hidden md:block overflow-x-auto">
                 <table id="gradebook-marks-table" className="w-full text-left border-collapse min-w-max">
                   <thead>
                     <tr className="bg-slate-800 text-white text-[11px] font-semibold">
@@ -1037,6 +1074,12 @@ export const TeacherGradebook: React.FC<TeacherGradebookProps> = ({
                         className="py-2.5 px-3 text-center bg-slate-800 min-w-[88px] border-l border-slate-700"
                       >
                         Overall %
+                      </th>
+                      <th
+                        scope="col"
+                        className="py-2.5 px-3 text-center bg-slate-800 min-w-[64px] border-l border-slate-700"
+                      >
+                        Rank
                       </th>
                       {sections.map((section) => {
                         const cols = assessmentsBySection[section.id]?.length || 0;
@@ -1057,6 +1100,7 @@ export const TeacherGradebook: React.FC<TeacherGradebookProps> = ({
                       <th className="py-2 px-3 text-center border-l border-slate-100 bg-slate-50 sticky left-[160px] z-10">
                         Course
                       </th>
+                      <th className="py-2 px-3 text-center border-l border-slate-100 bg-slate-50">—</th>
                       {orderedAssessments.map((assessment) => (
                         <th
                           key={assessment.id}
@@ -1106,6 +1150,9 @@ export const TeacherGradebook: React.FC<TeacherGradebookProps> = ({
                         >
                           {overallPercent !== null ? `${formatGradePercent(overallPercent)}%` : '—'}
                         </td>
+                        <td className="py-2 px-3 text-center border-l border-slate-100 font-semibold text-slate-700 whitespace-nowrap">
+                          {rankByStudentId[student.id] ? `#${rankByStudentId[student.id]}` : '—'}
+                        </td>
                         {orderedAssessments.map((assessment) => {
                           const key = markKey(assessment.id, student.id);
                           const error = cellError(assessment, student.id);
@@ -1143,6 +1190,30 @@ export const TeacherGradebook: React.FC<TeacherGradebookProps> = ({
                     })}
                   </tbody>
                 </table>
+              </div>
+            )}
+
+            {students.length > 0 && orderedAssessments.length > 0 && displayStudents.length > 0 && (
+              <div className="md:hidden divide-y divide-slate-100">
+                {displayStudents.map((student) => {
+                  const expanded = !!expandedMobileStudents[student.id];
+                  const stats = classStats.byStudentId[student.id];
+                  return (
+                    <div key={student.id} className="px-4 py-3">
+                      <button type="button" onClick={() => setExpandedMobileStudents((prev) => ({ ...prev, [student.id]: !prev[student.id] }))} aria-expanded={expanded} className="w-full flex items-center justify-between gap-3 text-left">
+                        <span className="flex min-w-0 items-center gap-2 font-semibold text-sm text-slate-900"><StudentAvatar name={student.name} imageUrl={student.profileImageUrl} size="sm" /><span className="truncate">{student.name}</span></span>
+                        <span className="shrink-0 text-right text-xs text-slate-500">{stats?.total ? `${formatGradePercent(stats.percent)}%` : '—'} <span className="ml-1">{expanded ? '▲' : '▼'}</span></span>
+                      </button>
+                      {expanded && <div className="mt-3 space-y-2 pl-10">
+                        {orderedAssessments.map((assessment) => {
+                          const key = markKey(assessment.id, student.id);
+                          const error = cellError(assessment, student.id);
+                          return <label key={assessment.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2"><span className="min-w-0 text-xs text-slate-700"><span className="block font-semibold">{assessment.name}{assessment.week ? ` · Week ${assessment.week}` : ''}</span><span className="text-slate-400">out of {assessment.totalMarks}</span></span><input aria-label={`${student.name} ${assessment.name} marks`} type="number" min={0} max={assessment.totalMarks} step="any" inputMode="decimal" placeholder="—" value={draftMarks[key] ?? ''} onChange={(event) => handleMarkChange(assessment.id, student.id, event.target.value)} className={`w-24 rounded-md border px-2 py-2 text-center text-sm ${error ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white'}`} /></label>;
+                        })}
+                      </div>}
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -1402,6 +1473,14 @@ export const TeacherGradebook: React.FC<TeacherGradebookProps> = ({
                   onChange={(e) => setAssessmentTotal(e.target.value)}
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Week</label>
+                <select required value={assessmentWeek} onChange={(e) => setAssessmentWeek(e.target.value)} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  {Array.from({ length: 20 }, (_, index) => index + 1).map((week) => (
+                    <option key={week} value={week}>Week {week}</option>
+                  ))}
+                </select>
               </div>
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                 <button

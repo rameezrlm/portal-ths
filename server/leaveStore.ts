@@ -66,3 +66,12 @@ export async function reviewLeaveRequest(current: { leave: LeaveRequest; updateT
   if (!response.ok) throw new FirestoreError(response.status);
   return { ...current.leave, status, reviewedAt, reviewedBy: teacherName, reviewNote: note || undefined };
 }
+
+export async function deleteLeaveRequest(current: { leave: LeaveRequest; updateTime: string }): Promise<void> {
+  const query = new URLSearchParams();
+  query.set('currentDocument.updateTime', current.updateTime);
+  const response = await firestoreFetch(`${basePath()}/leaveRequests/${encodeURIComponent(current.leave.id)}?${query}`, {
+    method: 'DELETE',
+  });
+  if (!response.ok) throw new FirestoreError(response.status);
+}

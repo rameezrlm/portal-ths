@@ -34,6 +34,9 @@ const ALLOWED_EXTENSIONS = [
   '.png',
   '.jpg',
   '.jpeg',
+  '.xls',
+  '.xlsx',
+  '.xlsm',
   '.zip',
 ];
 
@@ -667,7 +670,7 @@ export function validateAssignmentFile(file: File): string | null {
   }
   const ext = fileExtension(file.name);
   if (!ALLOWED_EXTENSIONS.includes(ext)) {
-    return 'Upload a document or slides file (PDF, Word, PowerPoint, image, or ZIP).';
+    return 'Upload a document, spreadsheet, slides, image, or ZIP file.';
   }
   return null;
 }
@@ -680,23 +683,47 @@ export async function fetchAssignmentSubmissions(): Promise<AssignmentSubmission
   return fetchCollection<AssignmentSubmission>('assignmentSubmissions', SUBMISSIONS_KEY);
 }
 
+/** Remove one student's submission record and clean up its app-managed file. */
+export async function deleteAssignmentSubmission(submission: AssignmentSubmission): Promise<void> {
+  if (isFirestoreFile(submission.storagePath, submission.fileUrl)) {
+    await deleteFirestoreFile(
+      firestoreFileId(submission.storagePath, submission.fileUrl, `sub_${submission.id}`)
+    );
+  } else if (submission.storagePath && !submission.storagePath.startsWith('drive:') && storage) {
+    try {
+      await deleteObject(ref(storage, submission.storagePath));
+    } catch (err) {
+      console.warn('Failed to delete submission file from Storage:', err);
+    }
+  }
+
+  await deleteLocalBlob(`sub_${submission.id}`);
+  writeList(
+    SUBMISSIONS_KEY,
+    readList<AssignmentSubmission>(SUBMISSIONS_KEY).filter((item) => item.id !== submission.id)
+  );
+
+  if (isFirebaseConfigured && db) {
+    await deleteDoc(doc(db, 'assignmentSubmissions', submission.id));
+  }
+}
+
 export async function createAssignment(input: {
   title: string;
-  description: string;
-  file: File;
+  description?: string;
+  file?: File | null;
   uploadedBy: string;
   closesAt: string;
   classId?: string;
   onProgress?: ProgressCb;
 }): Promise<AssignmentMaterial> {
   const title = input.title.trim();
-  const description = input.description.trim();
+  const description = (input.description || '').trim();
   if (!title) {
     throw new Error('Please enter a title.');
   }
-  if (!description) {
-    throw new Error('Please add a description for students.');
-  }
+  const fileError = input.file ? validateAssignmentFile(input.file) : null;
+  if (fileError) throw new Error(fileError);
 
   const closesAt = new Date(input.closesAt);
   if (Number.isNaN(closesAt.getTime())) {
@@ -706,33 +733,32 @@ export async function createAssignment(input: {
     throw new Error('Submission close time must be in the future.');
   }
 
-  const fileError = validateAssignmentFile(input.file);
-  if (fileError) {
-    throw new Error(fileError);
-  }
-
   const id = newId('asg');
-  const uploaded = await uploadFile(
-    `assignments/${id}/${safeFileName(input.file.name)}`,
-    id,
-    input.file,
-    input.onProgress
-  );
+  const uploaded = input.file
+    ? await uploadFile(
+        `assignments/${id}/${safeFileName(input.file.name)}`,
+        id,
+        input.file,
+        input.onProgress
+      )
+    : null;
   const assignment: AssignmentMaterial = {
     id,
     classId: input.classId,
     title,
     description,
-    fileName: input.file.name,
-    fileType: input.file.type || fileExtension(input.file.name),
-    fileSize: input.file.size,
-    fileUrl: uploaded.fileUrl,
-    storagePath: uploaded.storagePath,
+    ...(input.file && uploaded ? {
+      fileName: input.file.name,
+      fileType: input.file.type || fileExtension(input.file.name),
+      fileSize: input.file.size,
+      fileUrl: uploaded.fileUrl,
+      storagePath: uploaded.storagePath,
+      localOnly: uploaded.localOnly,
+      fileBackend: uploaded.fileBackend,
+    } : {}),
     uploadedBy: input.uploadedBy,
     createdAt: new Date().toISOString(),
     closesAt: closesAt.toISOString(),
-    localOnly: uploaded.localOnly,
-    fileBackend: uploaded.fileBackend,
   };
 
   const list = readList<AssignmentMaterial>(ASSIGNMENTS_KEY).filter((item) => item.id !== id);
@@ -909,6 +935,9 @@ async function downloadStoredFile(options: {
 }
 
 export async function downloadAssignment(assignment: AssignmentMaterial): Promise<void> {
+  if (!assignment.fileUrl || !assignment.fileName) {
+    throw new Error('No reference file was attached to this assignment.');
+  }
   await downloadStoredFile({
     id: assignment.id,
     fileName: assignment.fileName,

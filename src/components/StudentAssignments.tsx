@@ -143,7 +143,7 @@ export const StudentAssignments: React.FC<StudentAssignmentsProps> = ({
       <div>
         <h2 className="text-lg font-bold text-slate-900 tracking-tight">Submissions</h2>
         <p className="text-xs text-slate-500 mt-0.5">
-          Download the teacher file, then submit your work before the close date and time.
+          Submit your work before the close date and time. A teacher reference file may also be available.
         </p>
       </div>
 
@@ -195,22 +195,22 @@ export const StudentAssignments: React.FC<StudentAssignmentsProps> = ({
                         </span>
                       </div>
                       <p className="text-xs text-slate-500 mt-1">
-                        {assignment.fileName} · {formatFileSize(assignment.fileSize)}
+                        {assignment.fileName ? `${assignment.fileName} · ${formatFileSize(assignment.fileSize || 0)}` : 'No reference file attached'}
                       </p>
                     </div>
-                    <button
+                    {assignment.fileUrl && <button
                       type="button"
                       onClick={() => handleDownload(assignment)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" />
                       Download
-                    </button>
+                    </button>}
                   </div>
 
-                  <p className="text-xs text-slate-700 mt-3 whitespace-pre-wrap bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">
+                  {assignment.description && <p className="text-xs text-slate-700 mt-3 whitespace-pre-wrap bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">
                     {assignment.description}
-                  </p>
+                  </p>}
 
                   <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                     <p className="flex items-start gap-1.5 text-slate-600">
@@ -248,7 +248,7 @@ export const StudentAssignments: React.FC<StudentAssignmentsProps> = ({
                           </span>
                           <input
                             type="file"
-                            accept=".pdf,.doc,.docx,.ppt,.pptx,.odp,.odt,.png,.jpg,.jpeg,.zip"
+                            accept=".pdf,.doc,.docx,.xls,.xlsx,.xlsm,.ppt,.pptx,.odp,.odt,.png,.jpg,.jpeg,.zip"
                             disabled={isUploading}
                             onChange={(e) => {
                               const nextFile = e.target.files?.[0];

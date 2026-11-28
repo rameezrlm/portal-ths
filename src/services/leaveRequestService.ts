@@ -80,3 +80,13 @@ export async function decideLeaveRequest(input: { id: string; classId: string; t
   write(items.map(entry => entry.id === item.id ? updated : entry));
   return updated;
 }
+
+export async function deleteLeaveApplication(input: { id: string; classId: string; teacherId: string }): Promise<void> {
+  const remote = await request<{ ok: true }>('?role=teacher', 'DELETE', { id: input.id });
+  if (remote) return;
+  localActor('teacher', input.teacherId);
+  localCourse(input.classId, 'teacher', input.teacherId);
+  const items = read();
+  if (!items.some(entry => entry.id === input.id && entry.classId === input.classId)) throw new Error('Leave request not found.');
+  write(items.filter(entry => !(entry.id === input.id && entry.classId === input.classId)));
+}

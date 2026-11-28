@@ -197,7 +197,8 @@ export function nextAssessmentName(sectionName: string, assessments: GradeAssess
 export async function addGradeAssessment(
   section: GradeSection,
   totalMarks: number,
-  name?: string
+  name?: string,
+  week?: number
 ): Promise<GradeAssessment> {
   if (!Number.isFinite(totalMarks) || totalMarks <= 0) {
     throw new Error('Total marks must be greater than 0.');
@@ -217,6 +218,7 @@ export async function addGradeAssessment(
     sectionId: section.id,
     name: assessmentName,
     totalMarks,
+    ...(Number.isInteger(week) && week! > 0 ? { week } : {}),
     createdAt: new Date().toISOString(),
     order: inSection.length,
   };

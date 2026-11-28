@@ -54,12 +54,9 @@ export const StudentGradebook: React.FC<StudentGradebookProps> = ({
       readGradeMarksLocal().length === 0
   );
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() => {
-    const initial: Record<string, boolean> = {};
-    initialSections.forEach((s) => {
-      initial[s.id] = true;
-    });
-    return initial;
+    return {};
   });
+  const [expandedWeeks, setExpandedWeeks] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -83,11 +80,7 @@ export const StudentGradebook: React.FC<StudentGradebookProps> = ({
         setAssessments(assessmentList.filter((item) => sectionIds.has(item.sectionId)));
         setMarks(markList);
 
-        const initial: Record<string, boolean> = {};
-        classSections.forEach((s) => {
-          initial[s.id] = true;
-        });
-        setExpanded(initial);
+        setExpanded({});
       } catch (err) {
         console.error('Failed to load student gradebook:', err);
       } finally {
@@ -178,6 +171,11 @@ export const StudentGradebook: React.FC<StudentGradebookProps> = ({
     setExpanded((prev) => ({ ...prev, [sectionId]: !prev[sectionId] }));
   };
 
+  const toggleWeek = (sectionId: string, weekKey: string) => {
+    const key = `${sectionId}:${weekKey}`;
+    setExpandedWeeks((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
   if (isLoading) {
     return (
       <div className="bg-white rounded-xl border border-slate-200 p-12 text-center">
@@ -255,7 +253,19 @@ export const StudentGradebook: React.FC<StudentGradebookProps> = ({
                 </button>
 
                 {isOpen && (
-                  <div className="overflow-x-auto border-t border-slate-100 px-4 py-2">
+                  <div className="border-t border-slate-100 px-3 py-2">
+                    {Object.entries(view.assessments.reduce<Record<string, typeof view.assessments>>((groups, row) => {
+                      const key = row.assessment.week ? `Week ${row.assessment.week}` : 'Other assessments';
+                      (groups[key] ||= []).push(row);
+                      return groups;
+                    }, {})).map(([weekLabel, rows]) => {
+                      const isWeekOpen = !!expandedWeeks[`${view.section.id}:${weekLabel}`];
+                      return <div key={weekLabel} className="border-b border-slate-100 last:border-b-0">
+                        <button type="button" onClick={() => toggleWeek(view.section.id, weekLabel)} aria-expanded={isWeekOpen} className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-3 text-left hover:bg-slate-50">
+                          <span className="text-xs font-semibold text-slate-700">{weekLabel} <span className="ml-1 text-slate-400">· {rows.length} {rows.length === 1 ? 'quiz' : 'quizzes'}</span></span>
+                          <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${isWeekOpen ? 'rotate-180' : ''}`} />
+                        </button>
+                        {isWeekOpen && <div className="overflow-x-auto pb-2">
                     <table className="w-full min-w-[620px] text-left text-xs">
                       <thead>
                         <tr className="border-b border-slate-100 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
@@ -267,7 +277,7 @@ export const StudentGradebook: React.FC<StudentGradebookProps> = ({
                         </tr>
                       </thead>
                       <tbody>
-                        {view.assessments.map((row) => (
+                        {rows.map((row) => (
                           <tr key={row.assessment.id} className="border-b border-slate-50 last:border-b-0">
                             <td className="py-2.5 pr-3 font-medium text-slate-600">
                               {view.section.name}
@@ -321,6 +331,9 @@ export const StudentGradebook: React.FC<StudentGradebookProps> = ({
                         ))}
                       </tbody>
                     </table>
+                        </div>}
+                      </div>;
+                    })}
                   </div>
                 )}
               </div>

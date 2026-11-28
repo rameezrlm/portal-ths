@@ -116,6 +116,8 @@ export interface GradeAssessment {
   sectionId: string;
   name: string;
   totalMarks: number;
+  /** Optional course week used to group assessments in the student gradebook. */
+  week?: number;
   /** When true, students see a Hidden label instead of marks for this assessment. */
   hiddenFromStudents?: boolean;
   createdAt: string;
@@ -138,11 +140,11 @@ export interface AssignmentMaterial {
   classId?: string;
   title: string;
   description: string;
-  fileName: string;
-  fileType: string;
-  fileSize: number;
-  fileUrl: string;
-  storagePath: string;
+  fileName?: string;
+  fileType?: string;
+  fileSize?: number;
+  fileUrl?: string;
+  storagePath?: string;
   uploadedBy: string;
   createdAt: string;
   closesAt: string;

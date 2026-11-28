@@ -96,17 +96,23 @@ export const StudentAcademicStandings: React.FC<StudentAcademicStandingsProps> =
       const hasPeerMarks = peerAssessments.some((assessment) =>
         marksByKey.has(markKey(assessment.id, peerId))
       );
-      if (peerTotal <= 0 || !hasPeerMarks) return [];
+      if (peerTotal <= 0 || !hasPeerMarks) {
+        return [{ studentId: peerId, percent: null as number | null }];
+      }
       const peerEarned = peerAssessments.reduce(
         (sum, assessment) => sum + (marksByKey.get(markKey(assessment.id, peerId)) ?? 0),
         0
       );
-      return [{ studentId: peerId, percent: Number(((peerEarned / peerTotal) * 100).toFixed(2)) }];
+      return [{ studentId: peerId, percent: Number(((peerEarned / peerTotal) * 100).toFixed(2)) as number | null }];
     });
-    const rankedPeers = [...peerStats].sort((a, b) => b.percent - a.percent);
+    const rankedPeers = [...peerStats].sort((a, b) => {
+      if (a.percent === null) return b.percent === null ? 0 : 1;
+      if (b.percent === null) return -1;
+      return b.percent - a.percent;
+    });
     const currentPeer = rankedPeers.find((peer) => peer.studentId === studentId);
-    const rankPosition = currentPeer
-      ? 1 + rankedPeers.filter((peer) => peer.percent > currentPeer.percent).length
+    const rankPosition = currentPeer && currentPeer.percent !== null
+      ? 1 + rankedPeers.filter((peer) => peer.percent !== null && peer.percent > currentPeer.percent).length
       : null;
 
     const standing = percent === null
