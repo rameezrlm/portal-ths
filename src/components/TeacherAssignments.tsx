@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Clock, FileText, Trash2, Upload } from 'lucide-react';
+import { AlertCircle, Clock, Download, FileText, Trash2, Upload } from 'lucide-react';
 import type { AssignmentMaterial, AssignmentSubmission, UserSession } from '../types';
 import {
   createAssignment,
@@ -374,20 +374,22 @@ export const TeacherAssignments: React.FC<TeacherAssignmentsProps> = ({
                     {related.length === 0 ? (
                       <p className="text-[11px] text-slate-400 mt-1">No student work submitted yet.</p>
                     ) : (
-                      <ul className="mt-2 space-y-1.5">
+                      <ul className="mt-2 space-y-2">
                         {related.map((submission) => (
-                          <li key={submission.id} className="flex items-center justify-between gap-2">
-                            <p className="text-[11px] text-slate-600 truncate">
-                              {submission.studentName} · {submission.fileName} ·{' '}
-                              {formatAssignmentTime(submission.submittedAt)}
-                            </p>
-                            <span className="flex shrink-0 items-center gap-2">
+                          <li key={submission.id} className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-bold text-slate-900">{submission.studentName}</p>
+                              <p className="mt-0.5 break-all text-xs text-slate-600">{submission.fileName}</p>
+                              <p className="mt-0.5 text-[10px] text-slate-400">Submitted {formatAssignmentTime(submission.submittedAt)}</p>
+                            </div>
+                            <span className="flex shrink-0 items-center gap-2 self-end sm:self-auto">
                               <button
                                 type="button"
                                 onClick={() => handleDownloadSubmission(submission)}
-                                className="text-[11px] font-semibold text-indigo-700 hover:underline cursor-pointer"
+                                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 cursor-pointer"
                               >
-                                Download
+                                <Download className="h-3.5 w-3.5" />
+                                Download file
                               </button>
                               {!readOnly && <button
                                 type="button"
