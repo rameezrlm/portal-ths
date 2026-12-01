@@ -80,6 +80,8 @@ export async function fetchStudents(): Promise<Student[]> {
           password: data.password || '',
           profileImageUrl: data.profileImageUrl || undefined,
           profileImageFileId: data.profileImageFileId || undefined,
+          disabled: data.disabled === true,
+          withdrawnAt: data.withdrawnAt || undefined,
           createdAt: data.createdAt || new Date().toISOString(),
         });
       });
@@ -245,6 +247,20 @@ export async function updateStudentPassword(id: string, password: string): Promi
     throw new Error('Could not save the new password to Firebase.');
   }
 
+  return updated;
+}
+
+export async function withdrawStudent(id: string): Promise<Student> {
+  const current = await fetchStudents();
+  const student = current.find(item => item.id === id);
+  if (!student) throw new Error('Student not found.');
+  const updated = { ...student, disabled: true, withdrawnAt: new Date().toISOString() };
+  try {
+    await persistStudent(updated);
+  } catch {
+    throw new Error('Could not withdraw this student. Check the connection and try again.');
+  }
+  saveLocalStudents(current.map(item => item.id === id ? updated : item));
   return updated;
 }
 

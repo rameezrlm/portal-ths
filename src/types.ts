@@ -10,6 +10,8 @@ export interface Student {
   password?: string;
   profileImageUrl?: string;
   profileImageFileId?: string;
+  disabled?: boolean;
+  withdrawnAt?: string;
   createdAt: string;
 }
 

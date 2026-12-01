@@ -14,7 +14,7 @@ export default {
     if (!identifier || !password || identifier.length > 254 || password.length > 1024) return json({ error: 'Invalid credentials.' }, 401);
     try {
       const student = await findStudentByEmail(identifier);
-      if (!student || !student.password || !passwordMatches(password, student.password)) return json({ error: 'Invalid credentials.' }, 401);
+      if (!student || student.disabled || !student.password || !passwordMatches(password, student.password)) return json({ error: 'Invalid credentials.' }, 401);
       return json({ student: { id: student.id, name: student.name, email: student.email, profileImageUrl: student.profileImageUrl || '' } }, 200, { 'Set-Cookie': issueStudentCookie(student, request) });
     } catch (error) {
       console.error('Student login backend unavailable:', error);

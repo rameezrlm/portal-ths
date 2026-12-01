@@ -60,7 +60,7 @@ export async function authenticateStudent(request: Request): Promise<StudentReco
   try { payload = JSON.parse(Buffer.from(data, 'base64url').toString('utf8')) as SessionPayload; } catch { return null; }
   if (!payload.studentId || payload.expiresAt < Date.now()) return null;
   const student = await getStudentById(payload.studentId);
-  return student && equal(fingerprint(student.password), payload.passwordFingerprint) ? student : null;
+  return student && !student.disabled && equal(fingerprint(student.password), payload.passwordFingerprint) ? student : null;
 }
 export function sameOrigin(request: Request): boolean {
   const origin = request.headers.get('origin');

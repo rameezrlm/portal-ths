@@ -1,6 +1,6 @@
 import { GoogleAuth } from 'google-auth-library';
 
-interface FirestoreValue { stringValue?: string }
+interface FirestoreValue { stringValue?: string; booleanValue?: boolean }
 interface FirestoreDocument {
   name: string;
   updateTime: string;
@@ -13,6 +13,7 @@ export interface StudentRecord {
   password: string;
   profileImageUrl?: string;
   profileImageFileId?: string;
+  disabled?: boolean;
   updateTime: string;
 }
 export interface TeacherRecord extends StudentRecord {}
@@ -50,11 +51,13 @@ export function basePath() {
 }
 function fromDocument(document: FirestoreDocument): StudentRecord {
   const value = (key: string) => document.fields?.[key]?.stringValue || '';
+  const disabled = document.fields?.disabled?.booleanValue === true;
   return {
     id: document.name.split('/').pop() || '',
     name: value('name'), email: value('email'), password: value('password'),
     profileImageUrl: value('profileImageUrl') || undefined,
     profileImageFileId: value('profileImageFileId') || undefined,
+    disabled,
     updateTime: document.updateTime,
   };
 }

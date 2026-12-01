@@ -28,6 +28,7 @@ interface AttendanceTableProps {
   onSaveAttendance: () => Promise<void>;
   onOpenMonthlyReport: () => void;
   onAddStudent?: () => void;
+  onWithdrawStudent?: (student: Student) => void;
   title?: string;
   existingRecordsHint?: string;
 }
@@ -92,6 +93,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
   onSaveAttendance,
   onOpenMonthlyReport,
   onAddStudent,
+  onWithdrawStudent,
   title = "Today's Attendance",
   existingRecordsHint = "Today's records already saved. Click below to update.",
 }) => {
@@ -349,6 +351,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
                   <th scope="col" className="py-3 px-4 text-center whitespace-nowrap">
                     Join Time
                   </th>
+                  {onWithdrawStudent && <th scope="col" className="py-3 px-4 text-center">Student access</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -420,6 +423,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
                           <span className="text-slate-300">—</span>
                         )}
                       </td>
+                      {onWithdrawStudent && <td className="py-3 px-4 text-center"><button type="button" onClick={() => onWithdrawStudent(student)} className="rounded-md border border-red-200 px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50">Withdraw</button></td>}
                     </tr>
                   );
                 })}

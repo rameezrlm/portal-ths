@@ -27,7 +27,7 @@ import { CoursePicker, type CourseSection } from './components/CoursePicker';
 import { CourseWorkspaceNav } from './components/CourseWorkspaceNav';
 import { markCourseActivitySeen } from './utils/courseActivity';
 import { StudentFormModal } from './components/StudentFormModal';
-import { addStudent, fetchStudents } from './services/studentService';
+import { addStudent, fetchStudents, withdrawStudent } from './services/studentService';
 import { fetchTeachers } from './services/teacherService';
 import {
   enrollStudentInClass,
@@ -219,7 +219,7 @@ export default function App() {
 
   const classStudents = useMemo(() => {
     if (!selectedClass) return [];
-    return filterStudentsByClass(students, selectedClass);
+    return filterStudentsByClass(students, selectedClass).filter(student => !student.disabled);
   }, [students, selectedClass]);
 
   // Live Summary calculation for Teacher view
@@ -327,6 +327,18 @@ export default function App() {
       return [...prev, created].sort((a, b) => a.name.localeCompare(b.name));
     });
     showToast('success', `"${created.name}" saved to Firebase and this class. They can now log in.`);
+  };
+
+  const handleWithdrawStudent = async (student: Student) => {
+    if (!window.confirm(`Withdraw ${student.name}? They will lose access and cannot receive marks or attendance.`)) return;
+    try {
+      await withdrawStudent(student.id);
+      setStudents(await fetchStudents());
+      setAttendanceMap(current => { const next = { ...current }; delete next[student.id]; return next; });
+      showToast('success', `${student.name} has been withdrawn.`);
+    } catch (error) {
+      showToast('error', error instanceof Error ? error.message : 'Could not withdraw student.');
+    }
   };
 
   const handleGoHome = () => {
@@ -653,6 +665,7 @@ export default function App() {
                 onSaveAttendance={handleSaveAttendance}
                 onOpenMonthlyReport={() => setIsMonthlyReportOpen(true)}
                 onAddStudent={() => setIsAddStudentOpen(true)}
+                onWithdrawStudent={handleWithdrawStudent}
               />
             </section>
           </>

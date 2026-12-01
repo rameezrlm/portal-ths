@@ -264,7 +264,7 @@ export async function loginUser(identifier: string, password: string): Promise<U
   const students = await fetchStudents();
   const localStudents = students;
   const matchedStudent = localStudents.find(
-    (s) => s.email.toLowerCase() === cleanId && (s.password || '') === cleanPass && !!s.password
+    (s) => !s.disabled && s.email.toLowerCase() === cleanId && (s.password || '') === cleanPass && !!s.password
   );
 
   if (matchedStudent) {
