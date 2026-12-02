@@ -683,6 +683,21 @@ export async function fetchAssignmentSubmissions(): Promise<AssignmentSubmission
   return fetchCollection<AssignmentSubmission>('assignmentSubmissions', SUBMISSIONS_KEY);
 }
 
+/** Update an assignment's deadline without replacing the assignment or its submissions. */
+export async function extendAssignmentDeadline(id: string, closesAtLocal: string): Promise<AssignmentMaterial> {
+  const closesAt = new Date(closesAtLocal);
+  if (Number.isNaN(closesAt.getTime()) || closesAt.getTime() <= Date.now()) {
+    throw new Error('Choose a deadline in the future.');
+  }
+  const assignments = await fetchAssignments();
+  const current = assignments.find((item) => item.id === id);
+  if (!current) throw new Error('Assignment could not be found.');
+  const updated = { ...current, closesAt: closesAt.toISOString() };
+  writeList(ASSIGNMENTS_KEY, assignments.map((item) => item.id === id ? updated : item));
+  await persistDoc('assignments', id, updated);
+  return updated;
+}
+
 /** Remove one student's submission record and clean up its app-managed file. */
 export async function deleteAssignmentSubmission(submission: AssignmentSubmission): Promise<void> {
   if (isFirestoreFile(submission.storagePath, submission.fileUrl)) {

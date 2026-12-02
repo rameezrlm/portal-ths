@@ -31,6 +31,7 @@ interface AttendanceTableProps {
   onWithdrawStudent?: (student: Student) => void;
   title?: string;
   existingRecordsHint?: string;
+  readOnly?: boolean;
 }
 
 const STATUS_CONFIG: Record<
@@ -96,6 +97,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
   onWithdrawStudent,
   title = "Today's Attendance",
   existingRecordsHint = "Today's records already saved. Click below to update.",
+  readOnly = false,
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [confirmAction, setConfirmAction] = useState<'mark_all_present' | 'clear_all' | null>(
@@ -223,7 +225,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
                 {todayDisplay}
               </p>
             </div>
-            {onAddStudent && (
+            {onAddStudent && !readOnly && (
               <button
                 id="btn-open-add-student"
                 type="button"
@@ -258,7 +260,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
               />
             </div>
 
-            <button
+            {!readOnly && <button
               id="btn-mark-all-present"
               type="button"
               onClick={() => setConfirmAction('mark_all_present')}
@@ -268,9 +270,9 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
             >
               <Check className="w-3.5 h-3.5" />
               <span>All Present</span>
-            </button>
+            </button>}
 
-            <button
+            {!readOnly && <button
               id="btn-clear-all-attendance"
               type="button"
               onClick={() => setConfirmAction('clear_all')}
@@ -280,7 +282,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Clear</span>
-            </button>
+            </button>}
           </div>
         </div>
 
@@ -351,7 +353,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
                   <th scope="col" className="py-3 px-4 text-center whitespace-nowrap">
                     Join Time
                   </th>
-                  {onWithdrawStudent && <th scope="col" className="py-3 px-4 text-center">Student access</th>}
+                  {onWithdrawStudent && !readOnly && <th scope="col" className="py-3 px-4 text-center">Student access</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -395,6 +397,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
                                   id={`btn-${statusKey}-${student.id}`}
                                   type="button"
                                   onClick={() => onStatusChange(student.id, statusKey)}
+                                  disabled={readOnly}
                                   className={`px-3 py-1 rounded-md text-xs transition-all cursor-pointer ${
                                     isSelected
                                       ? config.activeClasses
@@ -423,7 +426,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
                           <span className="text-slate-300">—</span>
                         )}
                       </td>
-                      {onWithdrawStudent && <td className="py-3 px-4 text-center"><button type="button" onClick={() => onWithdrawStudent(student)} className="rounded-md border border-red-200 px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50">Withdraw</button></td>}
+                      {onWithdrawStudent && !readOnly && <td className="py-3 px-4 text-center"><button type="button" onClick={() => onWithdrawStudent(student)} className="rounded-md border border-red-200 px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50">Withdraw</button></td>}
                     </tr>
                   );
                 })}
@@ -452,7 +455,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
               )}
             </div>
 
-            <button
+            {!readOnly && <button
               id="btn-save-attendance"
               type="button"
               disabled={isSaving || students.length === 0}
@@ -467,7 +470,7 @@ export const AttendanceTable: React.FC<AttendanceTableProps> = ({
                   ? 'Update Attendance'
                   : 'Save Attendance'}
               </span>
-            </button>
+            </button>}
           </div>
         )}
       </div>

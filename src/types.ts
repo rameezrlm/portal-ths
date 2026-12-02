@@ -52,10 +52,13 @@ export interface Teacher {
   profileImageFileId?: string;
   accountType?: 'teacher' | 'user';
   permissions?: CourseAccessPermission[];
+  permissionModes?: CourseAccessModes;
   createdAt: string;
 }
 
 export type CourseAccessPermission = 'announcements' | 'assignments' | 'gradebook' | 'attendance';
+export type CourseAccessMode = 'read' | 'edit';
+export type CourseAccessModes = Partial<Record<CourseAccessPermission, CourseAccessMode>>;
 
 export interface LeaveRequest {
   id: string;
@@ -80,6 +83,7 @@ export interface UserSession {
   studentId?: string;
   profileImageUrl?: string;
   permissions?: CourseAccessPermission[];
+  permissionModes?: CourseAccessModes;
 }
 
 /** Admin-created course/class with assigned teachers and students. */

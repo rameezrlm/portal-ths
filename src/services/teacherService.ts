@@ -1,7 +1,7 @@
 import { collection, getDocs, doc, setDoc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../firebase/firebaseConfig';
 import { fetchStudents } from './studentService';
-import type { CourseAccessPermission, Teacher, UserSession } from '../types';
+import type { CourseAccessModes, CourseAccessPermission, Teacher, UserSession } from '../types';
 
 const TEACHERS_STORAGE_KEY = 'it_lab_teachers';
 const SESSION_STORAGE_KEY = 'it_lab_auth_session';
@@ -68,6 +68,7 @@ export async function fetchTeachers(): Promise<Teacher[]> {
             profileImageFileId: data.profileImageFileId || undefined,
             accountType: data.accountType === 'user' ? 'user' : 'teacher',
             permissions: Array.isArray(data.permissions) ? data.permissions as CourseAccessPermission[] : undefined,
+            permissionModes: data.permissionModes && typeof data.permissionModes === 'object' ? data.permissionModes as CourseAccessModes : undefined,
             createdAt: data.createdAt || new Date().toISOString(),
           });
         });
@@ -99,7 +100,7 @@ export async function fetchTeachers(): Promise<Teacher[]> {
   return getLocalTeachers();
 }
 
-export async function addTeacher(name: string, email: string, password: string, accountType: 'teacher' | 'user' = 'teacher', permissions: CourseAccessPermission[] = []): Promise<Teacher> {
+export async function addTeacher(name: string, email: string, password: string, accountType: 'teacher' | 'user' = 'teacher', permissions: CourseAccessPermission[] = [], permissionModes: CourseAccessModes = {}): Promise<Teacher> {
   const newTeacher: Teacher = {
     id: `t_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
     name: name.trim(),
@@ -107,6 +108,7 @@ export async function addTeacher(name: string, email: string, password: string, 
     password: password.trim(),
     accountType,
     ...(accountType === 'user' ? { permissions } : {}),
+    ...(accountType === 'user' ? { permissionModes } : {}),
     createdAt: new Date().toISOString(),
   };
 
@@ -144,7 +146,8 @@ export async function updateTeacher(
   email: string,
   password?: string,
   accountType?: 'teacher' | 'user',
-  permissions?: CourseAccessPermission[]
+  permissions?: CourseAccessPermission[],
+  permissionModes?: CourseAccessModes
 ): Promise<Teacher> {
   const list = getLocalTeachers();
   const index = list.findIndex((t) => t.id === id);
@@ -153,6 +156,7 @@ export async function updateTeacher(
   }
   const nextAccountType = accountType || list[index].accountType || 'teacher';
   const nextPermissions = permissions || list[index].permissions || [];
+  const nextPermissionModes = permissionModes || list[index].permissionModes || {};
 
   const updated: Teacher = {
     ...list[index],
@@ -161,6 +165,7 @@ export async function updateTeacher(
     password: password && password.trim() ? password.trim() : list[index].password,
     accountType: nextAccountType,
     ...(nextAccountType === 'user' ? { permissions: nextPermissions } : { permissions: undefined }),
+    ...(nextAccountType === 'user' ? { permissionModes: nextPermissionModes } : { permissionModes: undefined }),
   };
 
   list[index] = updated;
@@ -173,6 +178,7 @@ export async function updateTeacher(
         email: updated.email,
         accountType: updated.accountType || 'teacher',
         permissions: updated.permissions || [],
+        permissionModes: updated.permissionModes || {},
       };
       if (password && password.trim()) {
         payload.password = updated.password;
@@ -230,6 +236,7 @@ export async function loginUser(identifier: string, password: string): Promise<U
       email: matched.email,
       teacherId: matched.id,
       permissions: matched.accountType === 'user' ? matched.permissions || [] : undefined,
+      permissionModes: matched.accountType === 'user' ? matched.permissionModes || Object.fromEntries((matched.permissions || []).map((permission) => [permission, permission === 'assignments' ? 'read' : 'edit'])) : undefined,
       profileImageUrl,
     };
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));

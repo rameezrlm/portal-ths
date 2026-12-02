@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, Clock, Download, FileText } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Download, FileText, Trash2, Upload } from 'lucide-react';
 import type { AssignmentMaterial, AssignmentSubmission } from '../types';
 import {
-  downloadAssignment,
+  downloadSubmission,
+  deleteAssignmentSubmission,
   fetchAssignmentSubmissions,
   fetchAssignments,
   formatAssignmentTime,
-  formatFileSize,
   isAssignmentClosed,
   readAssignmentsLocal,
   readAssignmentSubmissionsLocal,
@@ -100,13 +100,18 @@ export const StudentAssignments: React.FC<StudentAssignmentsProps> = ({
     return map;
   }, [submissions]);
 
-  const handleDownload = (assignment: AssignmentMaterial) => {
-    setError(null);
+  const handleDownloadMine = async (submission: AssignmentSubmission) => {
+    try { await downloadSubmission(submission); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Failed to download your submission.'); }
+  };
+
+  const handleDeleteMine = async (submission: AssignmentSubmission) => {
     try {
-      void downloadAssignment(assignment);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to download file.');
-    }
+      await deleteAssignmentSubmission(submission);
+      setSubmissions((prev) => prev.filter((item) => item.id !== submission.id));
+      setSuccess('Your submission was deleted.');
+      setError(null);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Failed to delete your submission.'); }
   };
 
   const handleSubmitWork = async (assignment: AssignmentMaterial, file: File) => {
@@ -142,9 +147,7 @@ export const StudentAssignments: React.FC<StudentAssignmentsProps> = ({
     <div id="student-assignments" className="space-y-5">
       <div>
         <h2 className="text-lg font-bold text-slate-900 tracking-tight">Submissions</h2>
-        <p className="text-xs text-slate-500 mt-0.5">
-          Submit your work before the close date and time. A teacher reference file may also be available.
-        </p>
+        <p className="text-xs text-slate-500 mt-0.5">Upload, download, or remove your work before the deadline.</p>
       </div>
 
       {error && (
@@ -178,92 +181,28 @@ export const StudentAssignments: React.FC<StudentAssignmentsProps> = ({
               const closed = isAssignmentClosed(assignment, now);
               const mine = mySubmissionMap[assignment.id];
               const isUploading = submittingId === assignment.id;
-              return (
-                <li key={assignment.id} className="p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <p className="text-sm font-bold text-slate-900">{assignment.title}</p>
-                        <span
-                          className={`text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md border ${
-                            closed
-                              ? 'bg-slate-100 text-slate-600 border-slate-200'
-                              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                          }`}
-                        >
-                          {closed ? 'Closed' : 'Open'}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-500 mt-1">
-                        {assignment.fileName ? `${assignment.fileName} · ${formatFileSize(assignment.fileSize || 0)}` : 'No reference file attached'}
-                      </p>
-                    </div>
-                    {assignment.fileUrl && <button
-                      type="button"
-                      onClick={() => handleDownload(assignment)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Download
-                    </button>}
+              return <li key={assignment.id} className="p-4 sm:px-5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(170px,auto)_auto_auto] sm:items-center">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-slate-900">{assignment.title}</p>
+                    {mine && <p className="mt-1 truncate text-[11px] text-emerald-700">Submitted: {mine.fileName}</p>}
                   </div>
-
-                  {assignment.description && <p className="text-xs text-slate-700 mt-3 whitespace-pre-wrap bg-slate-50 border border-slate-100 rounded-lg px-3 py-2">
-                    {assignment.description}
-                  </p>}
-
-                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                    <p className="flex items-start gap-1.5 text-slate-600">
-                      <Clock className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                      <span>
-                        <span className="font-semibold text-slate-800">Created:</span>{' '}
-                        {formatAssignmentTime(assignment.createdAt)}
-                      </span>
-                    </p>
-                    <p className="flex items-start gap-1.5 text-slate-600">
-                      <Clock className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                      <span>
-                        <span className="font-semibold text-slate-800">Submission closes:</span>{' '}
-                        {assignment.closesAt ? formatAssignmentTime(assignment.closesAt) : 'Not set'}
-                      </span>
-                    </p>
+                  <div className="text-xs text-slate-600">
+                    <span className="font-semibold text-slate-800">Deadline</span><br />
+                    {assignment.closesAt ? formatAssignmentTime(assignment.closesAt) : 'Not set'}
+                    <span className={`ml-2 text-[10px] font-bold uppercase ${closed ? 'text-slate-500' : 'text-emerald-700'}`}>{closed ? 'Closed' : 'Open'}</span>
                   </div>
-
-                  <div className="mt-4 pt-3 border-t border-slate-100">
-                    {mine && (
-                      <p className="text-[11px] text-emerald-700 mb-2">
-                        Submitted {formatAssignmentTime(mine.submittedAt)} · {mine.fileName}
-                      </p>
-                    )}
-
-                    {closed ? (
-                      <p className="text-xs font-medium text-slate-500">
-                        Submission closed. You can no longer submit work for this assignment.
-                      </p>
-                    ) : (
-                      <div className="space-y-3">
-                        <label className="block">
-                          <span className="block text-xs font-semibold text-slate-700 mb-1">
-                            {mine ? 'Replace your submission' : 'Submit your work'}
-                          </span>
-                          <input
-                            type="file"
-                            accept=".pdf,.doc,.docx,.xls,.xlsx,.xlsm,.ppt,.pptx,.odp,.odt,.png,.jpg,.jpeg,.zip"
-                            disabled={isUploading}
-                            onChange={(e) => {
-                              const nextFile = e.target.files?.[0];
-                              e.target.value = '';
-                              if (nextFile) void handleSubmitWork(assignment, nextFile);
-                            }}
-                            className="block w-full text-xs text-slate-600 file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100"
-                          />
-                        </label>
-                        {isUploading && <UploadProgress percent={uploadPercent} />}
-                      </div>
-                    )}
-                  </div>
-                </li>
-              );
+                  {closed ? <span className="text-xs text-slate-500">Submission closed</span> : <label className={`inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold ${isUploading ? 'bg-slate-100 text-slate-500' : 'bg-indigo-600 text-white hover:bg-indigo-700'}`}>
+                    <Upload className="h-3.5 w-3.5" />{isUploading ? `Uploading ${uploadPercent}%` : mine ? 'Replace upload' : 'Upload'}
+                    <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.xlsm,.ppt,.pptx,.odp,.odt,.png,.jpg,.jpeg,.zip" disabled={isUploading} className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void handleSubmitWork(assignment, f); }} />
+                  </label>}
+                  {mine ? <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => void handleDownloadMine(mine)} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"><Download className="h-3.5 w-3.5" />Download</button>
+                    <button type="button" onClick={() => void handleDeleteMine(mine)} title="Delete your submission" aria-label="Delete your submission" className="inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-200 px-3 text-slate-500 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-3.5 w-3.5" /></button>
+                  </div> : <span className="text-xs text-slate-400">No upload yet</span>}
+                </div>
+                {isUploading && <div className="mt-3"><UploadProgress percent={uploadPercent} /></div>}
+              </li>;
             })}
           </ul>
         )}

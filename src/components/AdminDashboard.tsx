@@ -41,7 +41,7 @@ import { AdminAnnouncements } from './AdminAnnouncements';
 import { Timetable } from './Timetable';
 import { AdminSettings } from './AdminSettings';
 import { fetchClasses } from '../services/classService';
-import type { CourseAccessPermission, LabClass, Student, Teacher, UserSession } from '../types';
+import type { CourseAccessModes, CourseAccessPermission, LabClass, Student, Teacher, UserSession } from '../types';
 
 interface AdminDashboardProps {
   session: UserSession;
@@ -56,6 +56,34 @@ const USER_ACCESS_OPTIONS: { id: CourseAccessPermission; label: string }[] = [
   { id: 'gradebook', label: 'Gradebook' },
   { id: 'attendance', label: 'Attendance' },
 ];
+
+const UserAccessFields: React.FC<{
+  permissions: CourseAccessPermission[];
+  modes: CourseAccessModes;
+  onPermissionsChange: (permissions: CourseAccessPermission[]) => void;
+  onModesChange: (modes: CourseAccessModes) => void;
+}> = ({ permissions, modes, onPermissionsChange, onModesChange }) => (
+  <fieldset className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+    <legend className="px-1 text-xs font-bold text-slate-800">Course access</legend>
+    <div className="space-y-2">
+      {USER_ACCESS_OPTIONS.map((option) => {
+        const enabled = permissions.includes(option.id);
+        return <div key={option.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2">
+          <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+            <input type="checkbox" checked={enabled} onChange={(event) => {
+              onPermissionsChange(event.target.checked ? [...permissions, option.id] : permissions.filter((value) => value !== option.id));
+            }} className="accent-emerald-700" />
+            {option.label}
+          </label>
+          {enabled && <select aria-label={`${option.label} permission level`} value={modes[option.id] || 'edit'} onChange={(event) => onModesChange({ ...modes, [option.id]: event.target.value as 'read' | 'edit' })} className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700">
+            <option value="read">Read only</option><option value="edit">Can edit</option>
+          </select>}
+        </div>;
+      })}
+    </div>
+    <p className="mt-2 text-[10px] text-slate-500">Choose which sections are visible and whether the user can edit each one.</p>
+  </fieldset>
+);
 
 const AdminQuickTabs: React.FC<{
   viewMode: AdminViewMode;
@@ -145,6 +173,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [teacherPassword, setTeacherPassword] = useState('');
   const [teacherAccountType, setTeacherAccountType] = useState<'teacher' | 'user'>('teacher');
   const [teacherPermissions, setTeacherPermissions] = useState<CourseAccessPermission[]>(['assignments']);
+  const [teacherPermissionModes, setTeacherPermissionModes] = useState<CourseAccessModes>({ assignments: 'edit' });
   const [showTeacherPassword, setShowTeacherPassword] = useState(false);
   const [isSubmittingTeacher, setIsSubmittingTeacher] = useState(false);
   const [teacherError, setTeacherError] = useState<string | null>(null);
@@ -155,6 +184,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [editTeacherPassword, setEditTeacherPassword] = useState('');
   const [editTeacherAccountType, setEditTeacherAccountType] = useState<'teacher' | 'user'>('teacher');
   const [editTeacherPermissions, setEditTeacherPermissions] = useState<CourseAccessPermission[]>([]);
+  const [editTeacherPermissionModes, setEditTeacherPermissionModes] = useState<CourseAccessModes>({});
   const [showEditTeacherPassword, setShowEditTeacherPassword] = useState(false);
   const [isUpdatingTeacher, setIsUpdatingTeacher] = useState(false);
   const [editTeacherError, setEditTeacherError] = useState<string | null>(null);
@@ -335,11 +365,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     try {
       setIsSubmittingTeacher(true);
-      const newTeacher = await addTeacher(name, email, password, teacherAccountType, teacherPermissions);
+      const newTeacher = await addTeacher(name, email, password, teacherAccountType, teacherPermissions, teacherPermissionModes);
       setTeachers((prev) => [...prev, newTeacher]);
       setTeacherName('');
       setTeacherEmail('');
       setTeacherPassword('');
+      setTeacherPermissions(['assignments']);
+      setTeacherPermissionModes({ assignments: 'edit' });
       setIsAddTeacherModalOpen(false);
       showToast('success', `${teacherAccountType === 'user' ? 'User' : 'Teacher'} "${name}" added successfully.`);
     } catch {
@@ -356,6 +388,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setEditTeacherPassword(teacher.password);
     setEditTeacherAccountType(teacher.accountType || 'teacher');
     setEditTeacherPermissions(teacher.permissions || ['assignments']);
+    setEditTeacherPermissionModes(teacher.permissionModes || Object.fromEntries((teacher.permissions || ['assignments']).map((permission) => [permission, permission === 'assignments' ? 'read' : 'edit'])) as CourseAccessModes);
     setEditTeacherError(null);
     setShowEditTeacherPassword(false);
   };
@@ -390,7 +423,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
     try {
       setIsUpdatingTeacher(true);
-      const updated = await updateTeacher(teacherToEdit.id, name, email, password, editTeacherAccountType, editTeacherPermissions);
+      const updated = await updateTeacher(teacherToEdit.id, name, email, password, editTeacherAccountType, editTeacherPermissions, editTeacherPermissionModes);
       setTeachers((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
       setTeacherToEdit(null);
       showToast('success', `${editTeacherAccountType === 'user' ? 'User' : 'Teacher'} "${name}" updated successfully.`);
@@ -1508,7 +1541,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <option value="user">User (selected course sections only)</option>
                 </select>
               </label>
-              {teacherAccountType === 'user' && <fieldset className="rounded-xl border border-slate-200 bg-slate-50 p-3"><legend className="px-1 text-xs font-bold text-slate-800">Sections this user can access</legend><div className="grid grid-cols-2 gap-2">{USER_ACCESS_OPTIONS.map(option => <label key={option.id} className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-medium text-slate-700"><input type="checkbox" checked={teacherPermissions.includes(option.id)} onChange={event => setTeacherPermissions(current => event.target.checked ? [...current, option.id] : current.filter(value => value !== option.id))} className="accent-emerald-700" />{option.label}</label>)}</div><p className="mt-2 text-[10px] text-slate-500">The user can open only the selected tabs within available courses.</p></fieldset>}
+              {teacherAccountType === 'user' && <UserAccessFields permissions={teacherPermissions} modes={teacherPermissionModes} onPermissionsChange={setTeacherPermissions} onModesChange={setTeacherPermissionModes} />}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Full Name
@@ -1628,7 +1661,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <option value="user">User (selected course sections only)</option>
                 </select>
               </label>
-              {editTeacherAccountType === 'user' && <fieldset className="rounded-xl border border-slate-200 bg-slate-50 p-3"><legend className="px-1 text-xs font-bold text-slate-800">Sections this user can access</legend><div className="grid grid-cols-2 gap-2">{USER_ACCESS_OPTIONS.map(option => <label key={option.id} className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-medium text-slate-700"><input type="checkbox" checked={editTeacherPermissions.includes(option.id)} onChange={event => setEditTeacherPermissions(current => event.target.checked ? [...current, option.id] : current.filter(value => value !== option.id))} className="accent-emerald-700" />{option.label}</label>)}</div><p className="mt-2 text-[10px] text-slate-500">The user can open only the selected tabs within available courses.</p></fieldset>}
+              {editTeacherAccountType === 'user' && <UserAccessFields permissions={editTeacherPermissions} modes={editTeacherPermissionModes} onPermissionsChange={setEditTeacherPermissions} onModesChange={setEditTeacherPermissionModes} />}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Instructor Name

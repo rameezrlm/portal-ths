@@ -506,6 +506,7 @@ export default function App() {
 
   // Restricted staff accounts share the course workspace, with only their permitted sections visible.
   const userSections = session.role === 'user' ? session.permissions || [] : undefined;
+  const canUserEdit = (section: CourseSection) => session.role !== 'user' || (session.permissionModes?.[section] ?? (section === 'assignments' ? 'read' : 'edit')) === 'edit';
   const selectUserSection = (section: CourseSection) => setTeacherView(section);
 
   // 4. Teacher and restricted staff course workspace
@@ -612,6 +613,7 @@ export default function App() {
               teacherName={session.name}
               students={classStudents}
               showToast={showToast}
+              readOnly={!canUserEdit('gradebook')}
             />
           </section>
         )}
@@ -622,7 +624,7 @@ export default function App() {
               classId={selectedClassId}
               session={session}
               showToast={showToast}
-              readOnly={session.role === 'user'}
+              readOnly={!canUserEdit('assignments')}
             />
           </section>
         )}
@@ -633,14 +635,14 @@ export default function App() {
               classId={selectedClassId}
               session={session}
               showToast={showToast}
-              canPost={platformSettings.teachersCanPostAnnouncements}
+              canPost={platformSettings.teachersCanPostAnnouncements && canUserEdit('announcements')}
             />
           </section>
         )}
 
         {teacherView === 'attendance' && (
           <>
-            {teacherId && <TeacherLeaveRequests classId={selectedClassId} teacherId={teacherId} />}
+            {teacherId && canUserEdit('attendance') && <TeacherLeaveRequests classId={selectedClassId} teacherId={teacherId} />}
             <section id="section-summary-cards" aria-label="Attendance Summary">
               <SummaryCards
                 summary={summary}
@@ -666,6 +668,7 @@ export default function App() {
                 onOpenMonthlyReport={() => setIsMonthlyReportOpen(true)}
                 onAddStudent={() => setIsAddStudentOpen(true)}
                 onWithdrawStudent={handleWithdrawStudent}
+                readOnly={!canUserEdit('attendance')}
               />
             </section>
           </>
