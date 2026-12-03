@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, Download, FileText, Trash2, Upload } from 'l
 import type { AssignmentMaterial, AssignmentSubmission } from '../types';
 import {
   downloadSubmission,
+  downloadAssignment,
   deleteAssignmentSubmission,
   fetchAssignmentSubmissions,
   fetchAssignments,
@@ -105,6 +106,14 @@ export const StudentAssignments: React.FC<StudentAssignmentsProps> = ({
     catch (err) { setError(err instanceof Error ? err.message : 'Failed to download your submission.'); }
   };
 
+  const handleDownloadReference = async (assignment: AssignmentMaterial) => {
+    try {
+      await downloadAssignment(assignment);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to download the assignment file.');
+    }
+  };
+
   const handleDeleteMine = async (submission: AssignmentSubmission) => {
     try {
       await deleteAssignmentSubmission(submission);
@@ -201,6 +210,13 @@ export const StudentAssignments: React.FC<StudentAssignmentsProps> = ({
                     <button type="button" onClick={() => void handleDeleteMine(mine)} title="Delete your submission" aria-label="Delete your submission" className="inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-200 px-3 text-slate-500 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-3.5 w-3.5" /></button>
                   </div> : <span className="text-xs text-slate-400">No upload yet</span>}
                 </div>
+                {(assignment.description || assignment.fileUrl) && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    {assignment.description && <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-600">{assignment.description}</p>}
+                    {assignment.fileUrl && <p className="mt-1 truncate text-[11px] font-medium text-slate-500">Attached file: {assignment.fileName || 'Assignment attachment'}</p>}
+                  </div>
+                  {assignment.fileUrl && <button type="button" onClick={() => void handleDownloadReference(assignment)} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"><Download className="h-3.5 w-3.5" />Download attachment</button>}
+                </div>}
                 {isUploading && <div className="mt-3"><UploadProgress percent={uploadPercent} /></div>}
               </li>;
             })}
