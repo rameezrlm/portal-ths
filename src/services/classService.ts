@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, doc, getDocs, setDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../firebase/firebaseConfig';
 import type { LabClass, Student } from '../types';
 import { withFirestoreTimeout } from '../utils/firestoreTimeout';
@@ -38,6 +38,18 @@ async function persistClass(item: LabClass): Promise<void> {
 
 export function readClassesLocal(): LabClass[] {
   return readClasses();
+}
+
+export function subscribeClasses(onChange: (classes: LabClass[]) => void): () => void {
+  if (!isFirebaseConfigured || !db) return () => {};
+  return onSnapshot(collection(db, 'labClasses'), (snap) => {
+    const list = snap.docs.map((item) => {
+      const data = item.data() as LabClass;
+      return { ...data, id: item.id, teacherIds: data.teacherIds || [], studentIds: data.studentIds || [] };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+    writeClasses(list);
+    onChange(list);
+  }, (error) => console.warn('Course live updates unavailable:', error));
 }
 
 export async function fetchClasses(): Promise<LabClass[]> {
@@ -107,7 +119,7 @@ export async function createClass(input: {
 
 export async function updateClass(
   id: string,
-  patch: Partial<Pick<LabClass, 'name' | 'description' | 'teacherIds' | 'studentIds'>>
+  patch: Partial<Pick<LabClass, 'name' | 'description' | 'teacherIds' | 'studentIds' | 'portalLocked' | 'portalLockMessage'>>
 ): Promise<LabClass> {
   const list = readClasses();
   const index = list.findIndex((item) => item.id === id);

@@ -94,6 +94,8 @@ export interface LabClass {
   teacherIds: string[];
   studentIds: string[];
   createdAt: string;
+  portalLocked?: boolean;
+  portalLockMessage?: string;
 }
 
 export interface AttendanceSummary {

@@ -1,0 +1,21 @@
+import React, { useState } from 'react';
+import { Gamepad2, Heart, LockKeyhole, RotateCcw, Sparkles, Star } from 'lucide-react';
+
+type Props = { courseName: string; message: string };
+
+export const StudentPortalLock: React.FC<Props> = ({ courseName, message }) => {
+  const [target, setTarget] = useState(() => Math.floor(Math.random() * 9));
+  const [score, setScore] = useState(0);
+  const hit = (index: number) => {
+    if (index !== target) return;
+    setScore(value => value + 1);
+    setTarget(Math.floor(Math.random() * 9));
+  };
+  return <div className="relative isolate mx-auto flex min-h-[65vh] max-w-5xl items-center justify-center overflow-hidden rounded-[2rem] bg-slate-950 px-4 py-10 text-white sm:px-8">
+    <div className="pointer-events-none absolute -left-16 -top-20 h-64 w-64 rounded-full bg-fuchsia-500/25 blur-3xl" /><div className="pointer-events-none absolute -bottom-28 -right-10 h-80 w-80 rounded-full bg-cyan-400/20 blur-3xl" />
+    <div className="relative grid w-full gap-8 lg:grid-cols-[1fr_1fr] lg:items-center">
+      <section className="text-center lg:text-left"><div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl border border-white/10 bg-white/10 text-amber-300 shadow-lg shadow-fuchsia-950/30 lg:mx-0"><LockKeyhole className="h-8 w-8" /></div><p className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-bold uppercase tracking-[.18em] text-cyan-200"><Sparkles className="h-3.5 w-3.5" />Quick class break</p><h1 className="mt-4 text-3xl font-black tracking-tight sm:text-4xl">We’ll be back soon!</h1><p className="mt-3 text-sm leading-relaxed text-slate-300">Your teacher has temporarily paused <strong className="text-white">{courseName}</strong>.</p><div className="mt-5 rounded-2xl border border-white/10 bg-white/[.07] p-4 text-sm leading-relaxed text-slate-200">{message || 'The classroom is taking a short pause. Hang tight, and we’ll be ready for you soon!'}</div><p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-slate-400 lg:justify-start"><Heart className="h-3.5 w-3.5 fill-pink-400 text-pink-400" />Your progress is safe. Check back in a little while.</p></section>
+      <section className="rounded-3xl border border-white/10 bg-slate-900/75 p-5 shadow-2xl shadow-black/30 backdrop-blur sm:p-6" aria-label="Star catcher mini game"><div className="flex items-start justify-between gap-3"><div><h2 className="flex items-center gap-2 text-lg font-extrabold"><Gamepad2 className="h-5 w-5 text-cyan-300" />Star catcher</h2><p className="mt-1 text-xs text-slate-400">Tap the glowing star to collect points!</p></div><div className="rounded-xl bg-amber-300/10 px-3 py-2 text-center"><span className="block text-[10px] font-bold uppercase tracking-widest text-amber-200">Score</span><span aria-live="polite" className="text-xl font-black text-amber-300">{score}</span></div></div><div className="mt-5 grid grid-cols-3 gap-2.5" role="group" aria-label="Star catcher game board">{Array.from({ length: 9 }, (_, index) => <button key={index} type="button" aria-label={index === target ? 'Catch the star' : `Empty spot ${index + 1}`} onClick={() => hit(index)} className={`grid aspect-square place-items-center rounded-2xl border transition duration-200 active:scale-90 ${index === target ? 'border-amber-200/60 bg-gradient-to-br from-amber-300/30 to-fuchsia-400/20 text-amber-200 shadow-lg shadow-amber-300/20 hover:scale-105' : 'border-white/5 bg-white/[.035] text-slate-700 hover:bg-white/[.08]'}`}>{index === target ? <Star className="h-8 w-8 fill-amber-300 text-amber-200 sm:h-9 sm:w-9" /> : <span className="text-lg">·</span>}</button>)}</div><div className="mt-4 flex items-center justify-between text-xs text-slate-400"><span>Catch as many as you can</span><button type="button" onClick={() => { setScore(0); setTarget(Math.floor(Math.random() * 9)); }} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-semibold text-cyan-200 hover:bg-white/10"><RotateCcw className="h-3.5 w-3.5" />Start over</button></div>{score >= 5 && <p className="mt-3 rounded-xl bg-emerald-400/10 p-2.5 text-center text-xs font-bold text-emerald-200" role="status">Amazing catching! You’re on a roll! ✨</p>}</section>
+    </div>
+  </div>;
+};

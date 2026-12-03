@@ -36,6 +36,8 @@ import {
   fetchClassesForTeacher,
   filterStudentsByClass,
   readClassesLocal,
+  subscribeClasses,
+  updateClass,
 } from './services/classService';
 import {
   getAttendanceByDate,
@@ -52,6 +54,8 @@ import type {
   LabClass,
 } from './types';
 import { ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
+import { StudentPortalLock } from './components/StudentPortalLock';
+import { TeacherPortalLock } from './components/TeacherPortalLock';
 
 function formatDateToISO(d: Date): string {
   const y = d.getFullYear();
@@ -128,6 +132,13 @@ export default function App() {
     void fetchAnnouncements().then(setAnnouncementItems).catch(console.error);
     return subscribeAnnouncementUpdates(() => setAnnouncementItems(readAnnouncementsLocal()));
   }, []);
+  useEffect(() => subscribeClasses((updated) => {
+    if (session?.role === 'student' && session.studentId) {
+      setMyClasses(updated.filter((item) => item.studentIds.includes(session.studentId!)));
+    } else if (session?.role === 'teacher' && teacherId) {
+      setMyClasses(updated.filter((item) => item.teacherIds.includes(teacherId)));
+    }
+  }), [session, teacherId]);
 
   // Modals state for Teacher
   const [isMonthlyReportOpen, setIsMonthlyReportOpen] = useState(false);
@@ -216,6 +227,16 @@ export default function App() {
     () => myClasses.find((item) => item.id === selectedClassId) || null,
     [myClasses, selectedClassId]
   );
+  const handlePortalLockChange = async (locked: boolean, message: string) => {
+    if (!selectedClassId) return;
+    try {
+      const updated = await updateClass(selectedClassId, { portalLocked: locked, portalLockMessage: message });
+      setMyClasses((current) => current.map((item) => item.id === updated.id ? updated : item));
+      showToast('success', locked ? 'Student portal locked for this course.' : 'Student portal unlocked.');
+    } catch (error) {
+      showToast('error', error instanceof Error ? error.message : 'Could not update the portal lock.');
+    }
+  };
 
   const classStudents = useMemo(() => {
     if (!selectedClass) return [];
@@ -417,6 +438,7 @@ export default function App() {
           else if (id !== 'apps' || platformSettings.studentsCanOpenApps) setStudentView(id as typeof studentView);
         }} />
         <main className="role-dashboard-main flex-1 w-full px-4 sm:px-6 lg:px-8 xl:px-10 py-6 space-y-6">
+          {selectedClass?.portalLocked ? <StudentPortalLock courseName={selectedClass.name} message={selectedClass.portalLockMessage || ''} /> : <>
           {studentView === 'timetable' ? <Timetable role="student" classes={myClasses} /> : studentView === 'apps' && platformSettings.studentsCanOpenApps ? <StudentWebApps /> : studentView === 'announcements' && !selectedClassId ? <StudentAnnouncements classId="" /> : !selectedClassId && studentView !== 'profile' ? (
             <div className="space-y-6">
               <CoursePicker
@@ -452,7 +474,6 @@ export default function App() {
             <CourseWorkspaceNav className={selectedClass?.name || 'Course'} active={studentView as CourseSection} onSelect={section => openCourseSection('student', selectedClassId, section)} />
             </div>
           )}
-
           {!session.studentId ? (
             <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-500">
               <p>Your student account could not be loaded. Please sign out and sign in again.</p>
@@ -496,6 +517,7 @@ export default function App() {
           ) : null}
             </>
           )}
+          </>}
         </main>
         <footer className="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-400">
           THS Tech labs LMS • Taleem-O-Hunar Society
@@ -604,6 +626,8 @@ export default function App() {
         </div>
         <CourseWorkspaceNav className={selectedClass?.name || 'Course'} active={teacherView as CourseSection} visibleSections={userSections} onSelect={section => session.role === 'user' ? selectUserSection(section) : openCourseSection('teacher', selectedClassId, section)} />
         </div>
+
+        {session.role === 'teacher' && selectedClass && <TeacherPortalLock locked={selectedClass.portalLocked === true} message={selectedClass.portalLockMessage || ''} onChange={handlePortalLockChange} />}
 
         {teacherView === 'gradebook' && (
           <section id="section-gradebook" aria-label="Teacher Gradebook">
